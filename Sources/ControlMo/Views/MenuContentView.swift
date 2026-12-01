@@ -111,9 +111,9 @@ struct MenuContentView: View {
             coordinator.toggle()
         } label: {
             HStack(spacing: 7) {
-                Image(systemName: coordinator.isOff ? "power.circle.fill" : "power.circle")
+                Image(systemName: mainActionSymbol)
                     .foregroundStyle(coordinator.isOff ? .green : .red)
-                Text(coordinator.isOff ? "打开显示器" : "关闭显示器")
+                Text(mainActionTitle)
                     .font(.system(size: 12, weight: .medium))
                 Spacer()
                 Text(HotkeyManager.shortcutLabel)
@@ -125,6 +125,18 @@ struct MenuContentView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 14)
         .padding(.vertical, 8)
+    }
+
+    private var mainActionTitle: String {
+        if coordinator.isOff { return "打开显示器" }
+        if coordinator.hasPoweredOffDisplays { return "唤醒显示器" }
+        return "关闭显示器"
+    }
+
+    private var mainActionSymbol: String {
+        coordinator.isOff || coordinator.hasPoweredOffDisplays
+            ? "power.circle.fill"
+            : "power.circle"
     }
 
     private var modePicker: some View {

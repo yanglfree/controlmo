@@ -109,7 +109,8 @@ struct DisplayCardView: View {
             Button(control.isPoweredOff ? "唤醒" : "关屏") {
                 coordinator.togglePower(for: control.id)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.bordered)
+            .controlSize(.mini)
             .font(.system(size: 10))
         }
     }

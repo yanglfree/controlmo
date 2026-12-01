@@ -83,6 +83,10 @@ final class DisplayCoordinator: ObservableObject {
 
     var isOff: Bool { state != .on && state != .turningOff }
 
+    /// A display can be powered off individually through DDC while the global
+    /// state is still "on"; the main button then acts as a wake-all.
+    var hasPoweredOffDisplays: Bool { controls.contains(where: \.isPoweredOff) }
+
     var ddcIsSupportedOnThisMac: Bool { IOAVService.isAvailable }
 
     var canUseDDCPower: Bool { settings.canUseDDCPower(displays: controls) }
