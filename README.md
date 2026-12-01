@@ -5,8 +5,8 @@
 </p>
 
 <p align="center">
-  <strong>macOS 外接显示器一键关屏工具</strong><br>
-  为 Apple Silicon Mac 合盖模式打造
+  <strong>macOS 外接显示器控制工具</strong><br>
+  一键关屏 · DDC 硬件亮度 / 音量 / 输入源 · 为合盖模式打造
 </p>
 
 <p align="center">
@@ -18,129 +18,210 @@
 
 ---
 
-MacBook 合盖使用外接显示器时，频繁按显示器物理按键关屏很麻烦。ControlMo 驻留在菜单栏，一键关屏/开屏，支持全局快捷键。
+MacBook 合盖使用外接显示器时，频繁按显示器物理按键关屏很麻烦。ControlMo 驻留在菜单栏，一键关屏/开屏，并通过 DDC/CI 直接控制显示器的亮度、音量、输入源和电源。
 
 ## ✨ 功能
 
 | 功能 | 描述 |
 |------|------|
-| 🖥️ 菜单栏控制 | 点击图标即可关屏/开屏 |
-| ⌨️ 全局快捷键 | `⌃⌥D` (Control+Option+D) 随时切换 |
-| ⚡ 快速模式 | 黑屏覆盖，瞬间开关，零延迟 |
-| 🌙 深度模式 | 显示器真正休眠 (DPMS)，唤醒需 3~5 秒 |
-| 🔒 合盖安全 | 自动阻止 Mac 进入睡眠 |
-| 🖱️ 快速恢复 | 点击鼠标 / 按任意键 / 快捷键退出黑屏 |
+| 🖥️ 三种关屏模式 | ⚡ 快速黑屏 / 🌙 系统级休眠 / 🔌 DDC 真关屏（实验性） |
+| ⌨️ 全局快捷键 | `⌃⌥D` 随时切换 |
+| 🔆 DDC 亮度 | 硬件级调节外接屏背光，带节流写入 |
+| 🔊 DDC 音量 | 显示器音箱音量 |
+| 🔀 输入源切换 | DisplayPort / HDMI / USB-C 一键切换 |
+| ⚡ 单屏电源 | DDC 关闭指定显示器，不影响内建屏与 USB-C 供电（实验性） |
+| 🌗 多显示器 | 每台外接屏独立控制，按 UUID 记忆 |
+| 🔒 合盖安全 | 关屏时自动阻止 Mac 进入睡眠 |
+| 🖱️ 免权限恢复 | 点击鼠标 / 按任意键恢复，**不需要辅助功能权限** |
+| 🔌 热插拔 | 插拔显示器、改分辨率后自动重建状态 |
+| 🚀 开机启动 | 基于 `SMAppService`，需要时引导到系统设置批准 |
+| 📝 可诊断 | 统一 `os.Logger` 日志，`log stream` 可实时查看 |
 
 ## 安装
 
 ### 下载 DMG
 
-从 [Releases](https://github.com/yourusername/controlmo/releases) 下载最新版本的 DMG 文件，打开后拖动 ControlMo 到 Applications 文件夹。
+从 [Releases](https://github.com/yanglfree/controlmo/releases) 下载最新 DMG，拖入「应用程序」。
 
-### 从源码编译
+> 未签名的构建会被 Gatekeeper 拒绝。如果下载的是本地构建，请右键 →「打开」，或在
+> 「系统设置 → 隐私与安全性」里选择「仍要打开」。
+
+### 从源码运行
 
 ```bash
 git clone https://github.com/yanglfree/controlmo.git
 cd controlmo
-swift build -c release
-swift run ControlMo
+bash scripts/run.sh
 ```
 
-### 打包 DMG
+`run.sh` 会编译 release 版本、组装 `dist/ControlMo.app` 并启动。**不要直接运行
+`.build/release/ControlMo`**：没有 bundle 就没有 `LSUIElement`，会多出 Dock 图标，
+`SMAppService` 开机启动也会失败。
+
+### 构建、签名与公证
 
 ```bash
-bash scripts/build-dmg.sh
-# 输出: dist/ControlMo-v1.0.0.dmg
+# 仅构建 app bundle（未签名）
+bash scripts/build-app.sh
+
+# 使用 Developer ID 签名
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+    bash scripts/build-app.sh
+
+# 构建 DMG + 签名 + 公证 + Gatekeeper 校验
+CODESIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" \
+NOTARY_PROFILE="controlmo" \
+    bash scripts/build-dmg.sh
 ```
+
+`NOTARY_PROFILE` 由一次性的
+`xcrun notarytool store-credentials controlmo` 创建。
 
 ## 使用方式
 
-1. 启动 ControlMo，菜单栏出现显示器图标
-2. 点击图标 → 选择 **关闭显示器** 或按 `⌃⌥D`
-3. 屏幕变黑 → 点击鼠标 / 按任意键 / 再按 `⌃⌥D` 恢复
-4. 底部可切换 ⚡快速 / 🌙深度 模式
+1. 启动 ControlMo，菜单栏出现显示器图标。
+2. 展开菜单：每台外接屏会显示它支持的 DDC 控件（亮度、音量、输入源、电源）。
+3. 点击「关闭显示器」或按 `⌃⌥D`；再点一次或按 `⌃⌥D` 恢复。
+4. 在「设置」里切换关屏模式、开关 DDC、启用开机启动。
+
+### 三种模式
+
+| 模式 | 原理 | 适用 |
+|------|------|------|
+| ⚡ 快速 | 外接屏上覆盖全屏黑色窗口 | 瞬间开关；背光仍亮、仍耗电 |
+| 🌙 深度 | `pmset displaysleepnow` + 防睡眠断言 | 真正休眠；会同时关闭内建屏，唤醒约 3~5 秒 |
+| 🔌 真关屏 | DDC VCP `0xD6` 逐屏下发 | 只关外接屏，保留内建屏、USB-C 供电与 USB Hub；需显示器支持 DDC 唤醒 |
+
+> 「真关屏」默认关闭，需要在设置里显式启用。部分显示器关屏后会切断 DDC 链路，
+> 此时软件无法唤醒，只能按显示器实体按键。
+
+## DDC 能力检测
+
+ControlMo 自带一个只读探针，用来判断某台机器/某台显示器到底能不能用 DDC：
+
+```bash
+clang -O2 -o /tmp/ddc-probe scripts/ddc-probe.c \
+    -framework IOKit -framework CoreFoundation
+/tmp/ddc-probe        # 列出亮度、对比度、音量、输入源、电源等 VCP
+/tmp/ddc-probe -v     # 打印原始回复，便于排查
+```
+
+典型输出：
+
+```
+== 外接显示器 #1 ==
+  VCP 0x10 亮度 luminance       当前    90 / 最大   100
+  VCP 0x12 对比度 contrast      当前    75 / 最大   100
+  VCP 0x60 输入源 input         当前    16 / 最大    22
+  VCP 0xD6 电源模式 power       当前     1 / 最大   255
+```
 
 ## 系统要求
 
 - macOS 13.0 (Ventura) 或更高版本
-- Apple Silicon Mac (M1/M2/M3/M4)
+- Apple Silicon Mac（M1 及以上）
 
----
+DDC 依赖 Apple Silicon 的 `IOAVService` 私有符号；Intel Mac 上会自动退化为
+「快速 / 深度」两种模式。
+
+### DDC 连接限制
+
+- **USB-C / DisplayPort Alt Mode 正常**。
+- 以下机型的内置 HDMI 口不支持 DDC（MonitorControl 记录）：M1 全系 MacBook Pro /
+  Mac mini / Mac Studio，以及入门 M2 Mac mini。请改用 USB-C 或 DP。
+- DisplayLink 扩展坞不转发 DDC。
+- 个别显示器（如部分 EIZO）使用私有协议，只能软件调光。
 
 ## 技术方案
 
-### 背景：为什么不用 DDC/CI？
+### 分层
 
-最初的方案是通过 **DDC/CI 协议** (Display Data Channel) 直接控制显示器亮度/电源。DDC/CI 是显示器与电脑之间的标准通信协议，在 Apple Silicon 上通过 `IOAVService` 私有 API 实现 I2C 通信。
-
-**测试结果：DDC 不可用。** I2C 写入成功（transport 层正常），但显示器返回全零数据——部分显示器通过 HDMI 连接时不支持 DDC/CI。这是硬件/接口限制。
-
-### 方案演进
-
-| 版本 | 方案 | 结果 |
-|------|------|------|
-| v0.1 | DDC VCP 0x10 亮度控制 | ❌ 显示器不响应 DDC |
-| v0.2 | IODisplayWrangler `IORequestIdle` | ❌ macOS 26 上无效 |
-| v0.3 | `pmset displaysleepnow` + IOPMAssertion | ✅ 可用，但唤醒慢 (3~5s) |
-| **v1.0** | **黑屏覆盖 + pmset 双模式** | ✅ 完美 |
-
-### 最终实现
-
-#### ⚡ 快速模式 — 黑屏覆盖
-
-```swift
-// 创建全屏黑色 NSWindow 覆盖外接显示器
-let window = NSWindow(styleMask: .borderless, ...)
-window.backgroundColor = .black
-window.level = .maximumWindow
-// 点击鼠标 / 按任意键 → 自动关闭窗口
+```
+ControlMoCore                 纯逻辑，可单测
+├── Display/                  显示器发现、稳定 ID、身份
+├── DDC/                      报文构造、IOAVService 传输、VCP 能力探测
+├── Power/                    pmset + IOPMAssertion
+└── State/                    显示状态机、用户输入检测
+ControlMo (App)               SwiftUI / AppKit 外壳
+├── App/                      协调器、覆盖层、快捷键、开机启动、设置
+└── Views/                    菜单界面
 ```
 
-#### 🌙 深度模式 — 系统级 DPMS 休眠
+### 单一状态机
 
-```bash
-# 1. IOPMAssertion 阻止系统睡眠（合盖模式必须）
-# 2. pmset displaysleepnow 触发显示器休眠
-# 3. 唤醒: IOPMAssertionDeclareUserActivity + 鼠标模拟
-```
+早期版本把「是否关屏」记在三个地方（`DisplayManager`、`DisplaySleepController`、
+`BlackOverlayController`），靠回调手工同步，产生了两个真实竞态：延迟 2 秒写状态
+导致 UI 与硬件不一致、grace period 内重睡会在用户唤醒后再次熄屏。
 
-### macOS 26 注意事项
+现在所有「开 / 关 / 过渡」都由 `DisplayStateMachine` 这个纯值类型决定：输入事件，
+输出效果（显示覆盖层、休眠、唤醒、重睡等），协调器只负责执行。状态迁移有单元测试
+覆盖，`screensDidWake` 会结合 `CGEventSource` 判断是否真的是用户输入，只有非用户
+的惊扰才会触发有上限的重睡。
 
-`kCFAllocatorDefault` 在 macOS 26 的 Swift 中是隐式解包可选值（`CFAllocator!`），运行时为 `nil`。通过 `@_silgen_name` 声明的函数需要将参数声明为 `CFAllocator?` 并传入 `nil`。
+### 黑屏为什么不需要权限
 
----
+覆盖层窗口会调用 `makeKeyAndOrderFront` 成为 key window，普通按键作为本地
+`NSEvent` 直接送达，因此退出黑屏**不需要**「辅助功能」或「输入监控」授权。
+窗口失焦时还有全局鼠标事件兜底（鼠标监听不需要 TCC），屏幕上另有淡出提示。
+旧实现依赖全局 `CGEvent` tap，权限被拒时键盘无法退出，用户会以为电脑死机。
+
+### DDC 实现要点
+
+- 通道：`DCPAVServiceProxy` 中 `Location == "External"` 的节点 → `IOAVServiceCreateWithService`。
+- I²C：7-bit 地址 `0x37`，数据地址 `0x51`。
+- 读：`0x82 0x01 <vcp> <checksum>`，等 50 ms 再读 11 字节；校验 seed `0x50`，
+  第 3 字节应为 `0x02`；`max = reply[6..7]`，`cur = reply[8..9]`。
+- 写：`0x84 0x03 <vcp> <hi> <lo> <checksum>`。
+- 每次读失败会重试 3 轮；写入按 `VCP + 显示器` 节流 90 ms，避免拖滑杆时打爆 I²C。
+- 私有符号全部用 `dlsym` 运行时解析：未来 macOS 移除某个符号时只会关闭对应功能，
+  而不是在 dyld 阶段崩溃。
 
 ## 项目结构
 
 ```
 controlmo/
-├── Package.swift                       # Swift Package 配置
-├── LICENSE                             # MIT 许可证
-├── CONTRIBUTING.md                     # 贡献指南
-├── CHANGELOG.md                        # 更新日志
+├── Package.swift
+├── VERSION                          # 版本号唯一来源
 ├── Resources/
-│   ├── AppIcon.png                     # 应用图标 (1024x1024)
-│   └── Info.plist                      # 应用信息
+│   ├── AppIcon.png
+│   └── Info.plist                   # bundle 模板（脚本注入版本号）
 ├── scripts/
-│   └── build-dmg.sh                    # DMG 打包脚本
-├── Sources/ControlMo/
-│   ├── App/
-│   │   ├── ControlMoApp.swift          # SwiftUI MenuBarExtra 主应用
-│   │   └── BlackOverlayController.swift # 全屏黑色覆盖窗口
-│   ├── DDC/
-│   │   ├── DDCService.swift            # DisplaySleepController + DDC
-│   │   └── DisplayManager.swift        # 显示器发现 + 双模式控制
-│   └── Utils/
-│       └── KeyboardShortcut.swift      # Carbon 全局热键 ⌃⌥D
-└── dist/                               # 构建输出 (.gitignore)
-    ├── ControlMo.app
-    └── ControlMo-v1.0.0.dmg
+│   ├── build-app.sh                 # 组装 .app，可选签名
+│   ├── build-dmg.sh                 # DMG + 可选公证
+│   ├── run.sh                       # 编译并启动 bundle
+│   └── ddc-probe.c                  # 只读 DDC 能力探针
+├── Sources/
+│   ├── ControlMoCore/
+│   │   ├── DDC/                     # DDCPacket / IOAVService / DDCService / VCP
+│   │   ├── Display/                 # DisplayDiscovery
+│   │   ├── Models/                  # DisplayInfo / DisplayOffMode
+│   │   ├── Power/                   # DisplayPowerController
+│   │   ├── State/                   # DisplayStateMachine / UserInputDetector
+│   │   └── Support/                 # PrivateAPI (dlsym) / ProcessRunner / Logging
+│   └── ControlMo/
+│       ├── App/                     # 应用入口、协调器、覆盖层、快捷键、设置
+│       ├── Models/                  # DisplayControl
+│       └── Views/                   # 菜单界面
+└── Tests/ControlMoCoreTests/        # 报文、状态机；DDC 硬件测试默认跳过
+```
+
+## 开发
+
+```bash
+swift build                 # 编译
+swift test                  # 单元测试（不接触硬件）
+CONTROLMO_DDC_TEST=1 swift test --filter DDCIntegrationTests   # 真机 DDC 读写测试
+
+# 实时日志
+log stream --predicate 'subsystem == "com.controlmo.app"' --level debug
 ```
 
 ## 相关项目
 
-- [MonitorControl](https://github.com/MonitorControl/MonitorControl) — 功能更全面的显示器控制工具
+- [MonitorControl](https://github.com/MonitorControl/MonitorControl) — 亮度/音量/对比度的权威实现
 - [m1ddc](https://github.com/waydabber/m1ddc) — Apple Silicon DDC/CI 命令行工具
+- [Lunar](https://github.com/alin23/Lunar) — BlackOut 与输入源切换
+- [BetterDisplay](https://github.com/waydabber/BetterDisplay) — 能力上限参考
 
 ## 许可证
 

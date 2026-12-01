@@ -6,13 +6,14 @@
 
 ### 报告 Bug
 
-1. 在 [Issues](https://github.com/yourusername/controlmo/issues) 中搜索是否已存在相同问题
+1. 在 [Issues](https://github.com/yanglfree/controlmo/issues) 中搜索是否已存在相同问题
 2. 创建新 Issue，包含：
    - macOS 版本
    - Mac 型号（Intel / Apple Silicon）
    - 外接显示器型号和连接方式（HDMI / USB-C / DP）
    - 复现步骤
-   - 终端日志输出
+   - `log stream --predicate 'subsystem == "com.controlmo.app"'` 的输出
+   - `scripts/ddc-probe.c` 的探测结果（涉及 DDC 时）
 
 ### 提交代码
 
@@ -26,17 +27,20 @@
 
 ```bash
 # 克隆项目
-git clone https://github.com/yourusername/controlmo.git
+git clone https://github.com/yanglfree/controlmo.git
 cd controlmo
 
-# 编译
-swift build
+# 编译并启动 app bundle
+bash scripts/run.sh
 
-# 运行
-swift run ControlMo
+# 单元测试（不接触硬件）
+swift test
 
-# Release 编译
-swift build -c release
+# 真机 DDC 读写测试（需要外接显示器）
+CONTROLMO_DDC_TEST=1 swift test --filter DDCIntegrationTests
+
+# 只构建 release bundle
+bash scripts/build-app.sh
 ```
 
 ### 代码规范
