@@ -27,6 +27,14 @@ final class DDCIntegrationTests: XCTestCase {
         // Writing the current value back proves the write path without changing
         // anything the user can see.
         let written = await service.write(.luminance, value: brightness.current, for: display)
-        XCTAssertTrue(written, "DDC write failed")
+        XCTAssertTrue(written, "DDC luminance write failed")
+
+        // Same for the power control (VCP 0xD6): writing "on" back to a display
+        // that already reports "on" is a no-op on the hardware, but exercises the
+        // code path the per-display power button uses.
+        if let power = snapshot.power, power.current == PowerMode.on.rawValue {
+            let powered = await service.write(.powerMode, value: PowerMode.on.rawValue, for: display)
+            XCTAssertTrue(powered, "DDC power write failed")
+        }
     }
 }
