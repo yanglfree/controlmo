@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build & test
+    # macOS 13+ is the deployment target; the runner's toolchain is recent enough
+    # for the 5.9 package manifest. Bump this label when GitHub retires the image.
+    runs-on: macos-15
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          swift --version
+          sw_vers
+
+      - name: Build (debug)
+        run: swift build
+
+      - name: Test
+        # The DDC hardware test is skipped unless CONTROLMO_DDC_TEST=1, so CI
+        # stays hermetic and never talks to a real monitor.
+        run: swift test
+
+      - name: Build release app bundle
+        run: bash scripts/build-app.sh
+
+      - name: Verify app bundle
+        run: |
+          set -euo pipefail
+          PLIST=dist/ControlMo.app/Contents/Info.plist
+          test -x dist/ControlMo.app/Contents/MacOS/ControlMo
+          test -f dist/ControlMo.app/Contents/Resources/AppIcon.icns
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$PLIST")" = "true"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$PLIST")" = "com.controlmo.app"
+          echo "Bundle version: $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")"
+
+      - name: Compile DDC probe
+        run: |
+          clang -O2 -Wall -Wextra -Werror -o /tmp/ddc-probe scripts/ddc-probe.c \
+            -framework IOKit -framework CoreFoundation
+          test -x /tmp/ddc-probe
+
+      - name: Upload app bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ControlMo-app
+          path: dist/ControlMo.app
+          if-no-files-found: error
+          retention-days: 7

@@ -14,6 +14,7 @@
   <img src="https://img.shields.io/badge/chip-Apple_Silicon-orange" alt="Apple Silicon">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
   <img src="https://img.shields.io/badge/swift-5.9-F05138" alt="Swift 5.9">
+  <a href="https://github.com/yanglfree/controlmo/actions/workflows/ci.yml"><img src="https://github.com/yanglfree/controlmo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 ---
@@ -215,6 +216,10 @@ CONTROLMO_DDC_TEST=1 swift test --filter DDCIntegrationTests   # 真机 DDC 读�
 # 实时日志
 log stream --predicate 'subsystem == "com.controlmo.app"' --level debug
 ```
+
+CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）在每次 push / PR 时运行：
+`swift build`、`swift test`、组装 `.app` 并校验 bundle、编译 DDC 探针。硬件相关的
+DDC 测试只在设置 `CONTROLMO_DDC_TEST=1` 时执行，因此 CI 不依赖真实显示器。
 
 ## 相关项目
 
