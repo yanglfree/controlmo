@@ -76,7 +76,21 @@ NOTARY_PROFILE="controlmo" \
 ```
 
 `NOTARY_PROFILE` 由一次性的
-`xcrun notarytool store-credentials controlmo` 创建。
+`xcrun notarytool store-credentials controlmo` 创建；CI 里改用
+`NOTARY_KEY` / `NOTARY_KEY_ID` / `NOTARY_ISSUER`（App Store Connect API Key）。
+
+### 发布正式版本
+
+更新 `VERSION` 与 `CHANGELOG.md`，然后打 tag 推送即可：
+
+```bash
+git tag -a v1.2.1 -m "ControlMo v1.2.1"
+git push origin v1.2.1
+```
+
+[Release workflow](.github/workflows/release.yml) 会自动测试、签名、公证、staple，
+并把 DMG 与 `checksums.txt` 上传到 GitHub Release。所需的证书与 notarytool
+凭据配置、重跑方式和本地手动发布步骤见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 使用方式
 
@@ -183,12 +197,19 @@ ControlMo (App)               SwiftUI / AppKit 外壳
 controlmo/
 ├── Package.swift
 ├── VERSION                          # 版本号唯一来源
+├── .github/workflows/
+│   ├── ci.yml                       # build + test + bundle 校验
+│   └── release.yml                  # tag → 签名 → 公证 → GitHub Release
+├── docs/
+│   ├── review-2026-12-01.md         # 重构前代码评审
+│   └── RELEASING.md                 # 发版与 secrets 配置
 ├── Resources/
 │   ├── AppIcon.png
 │   └── Info.plist                   # bundle 模板（脚本注入版本号）
 ├── scripts/
 │   ├── build-app.sh                 # 组装 .app，可选签名
-│   ├── build-dmg.sh                 # DMG + 可选公证
+│   ├── build-dmg.sh                 # DMG + 签名 + 公证
+│   ├── changelog-notes.sh           # 从 CHANGELOG 提取 release notes
 │   ├── run.sh                       # 编译并启动 bundle
 │   └── ddc-probe.c                  # 只读 DDC 能力探针
 ├── Sources/
